@@ -95,8 +95,8 @@ textarea{min-height:140px}
 </head>
 <body>
 <div id="app"></div>
-<input type="file" id="fileInput" accept=".txt,.tsv,.csv,text/plain" multiple hidden>
-<input type="file" id="backupInput" accept=".json,application/json" hidden>
+<input type="file" id="fileInput" multiple hidden>
+<input type="file" id="backupInput" hidden>
 <script>
 "use strict";
 /* ---------- Storage ---------- */
@@ -148,6 +148,7 @@ function importFiles(files){
   [...files].forEach(f=>{
     const r = new FileReader();
     r.onload = () => {
+      if(/^\s*\{/.test(r.result)){ pending--; restoreBackup(r.result); if(pending===0 && added){ save(); render(); } return; }
       const cards = parseText(r.result);
       if(cards.length){
         const name = f.name.replace(/\.(txt|tsv|csv)$/i,"").replace(/[_]+/g," ");
@@ -288,9 +289,12 @@ function exportBackup(){
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
   a.download = "karten-backup-"+new Date().toISOString().slice(0,10)+".json"; a.click();
 }
+function restoreBackup(text){
+  try{ const d=JSON.parse(text); if(!d.decks) throw 0; if(confirm("Aktuelle Daten durch Backup ersetzen?")){ DB=d; DB.settings=DB.settings||{}; DB.progress=DB.progress||{}; selected=new Set(DB.settings.selected||[]); save(); view="home"; render(); toast("Backup geladen"); } }catch(err){ toast("Keine gültige Backup-Datei"); }
+}
 $("#backupInput").addEventListener("change", e=>{
   const f=e.target.files[0]; if(!f) return; const r=new FileReader();
-  r.onload=()=>{ try{ const d=JSON.parse(r.result); if(!d.decks) throw 0; if(confirm("Aktuelle Daten durch Backup ersetzen?")){ DB=d; DB.settings=DB.settings||{}; save(); render(); toast("Backup geladen"); } }catch(err){ toast("Keine gültige Backup-Datei"); } };
+  r.onload=()=>restoreBackup(r.result);
   r.readAsText(f); e.target.value="";
 });
 
