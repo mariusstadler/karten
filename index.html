@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Karten">
+<meta name="theme-color" content="#1b1f3b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Karten</title>
+<style>
+:root{
+  --bg:#0f1226;--bg2:#1b1f3b;--card:#262b52;--card2:#2e3463;--line:#3a4078;
+  --text:#f3f4ff;--muted:#a3a8d6;--accent:#4f6bff;--accent2:#7b8cff;
+  --good:#23b26d;--mid:#f0a020;--bad:#ef4f5f;--radius:18px;
+  --safe-top:env(safe-area-inset-top);--safe-bot:env(safe-area-inset-bottom);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:17px}
+body{min-height:100vh;padding:calc(var(--safe-top) + 8px) 16px calc(var(--safe-bot) + 20px)}
+#app{max-width:640px;margin:0 auto}
+h1{font-size:28px;margin:8px 0 16px}
+h2{font-size:20px;margin:20px 0 10px}
+.muted{color:var(--muted)}
+.small{font-size:14px}
+.row{display:flex;gap:10px;align-items:center}
+.row.wrap{flex-wrap:wrap}
+.spacer{flex:1}
+button,.btn{appearance:none;border:0;border-radius:14px;padding:13px 18px;font-size:16px;font-weight:600;
+  background:var(--card2);color:var(--text);cursor:pointer;font-family:inherit;transition:transform .08s, filter .15s}
+button:active{transform:scale(.97)}
+button.primary{background:var(--accent)}
+button.good{background:var(--good)} button.mid{background:var(--mid)} button.bad{background:var(--bad)}
+button.ghost{background:transparent;border:1px solid var(--line)}
+button.icon{padding:8px 12px;background:transparent;font-size:22px}
+button:disabled{opacity:.4}
+button.block{width:100%}
+.topbar{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.topbar .title{flex:1;font-weight:700;text-align:center;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.panel{background:var(--bg2);border-radius:var(--radius);padding:16px;margin-bottom:12px}
+.deck{background:var(--bg2);border-radius:var(--radius);padding:14px 16px;margin-bottom:10px;display:flex;gap:12px;align-items:center}
+.deck .name{font-weight:700}
+.deck input[type=checkbox]{width:24px;height:24px;accent-color:var(--accent)}
+.bar{height:8px;border-radius:6px;background:var(--card);overflow:hidden;display:flex;margin-top:8px}
+.bar span{display:block;height:100%}
+.legend{display:flex;gap:12px;font-size:13px;color:var(--muted);margin-top:6px;flex-wrap:wrap}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
+.seg{display:flex;background:var(--card);border-radius:14px;padding:4px;gap:4px}
+.seg button{flex:1;background:transparent;padding:10px 6px;font-size:14px;border-radius:10px}
+.seg button.on{background:var(--accent)}
+.opt{display:block;margin:6px 0}
+label.check{display:flex;gap:10px;align-items:center;padding:8px 0}
+input[type=text],input[type=number],textarea,select{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--line);
+  background:var(--card);color:var(--text);font-size:17px;font-family:inherit}
+textarea{min-height:140px}
+.progress{height:6px;background:var(--card);border-radius:4px;overflow:hidden;margin:6px 0 14px}
+.progress span{display:block;height:100%;background:var(--accent);transition:width .25s}
+/* flip card */
+.scene{perspective:1200px;margin:10px 0 18px}
+.flip{position:relative;width:100%;height:min(52vh,380px);transition:transform .45s cubic-bezier(.3,.7,.3,1);transform-style:preserve-3d;cursor:pointer}
+.flip.flipped{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:22px;background:var(--card);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.face.back{transform:rotateY(180deg);background:var(--card2)}
+.face .lang{position:absolute;top:14px;left:18px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.face .say{position:absolute;top:6px;right:8px}
+.face .word{font-size:clamp(22px,7vw,34px);font-weight:600;word-break:break-word}
+.face .hint{position:absolute;bottom:14px;font-size:13px;color:var(--muted)}
+.rate{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.qcard{background:var(--card);border-radius:22px;padding:26px 20px;text-align:center;margin:10px 0 16px;position:relative}
+.qcard .lang{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px}
+.qcard .word{font-size:clamp(22px,7vw,32px);font-weight:600;word-break:break-word}
+.feedback{border-radius:16px;padding:14px 16px;margin:12px 0}
+.feedback.good{background:rgba(35,178,109,.18);border:1px solid var(--good)}
+.feedback.mid{background:rgba(240,160,32,.16);border:1px solid var(--mid)}
+.feedback.bad{background:rgba(239,79,95,.16);border:1px solid var(--bad)}
+.feedback .lbl{font-weight:700;margin-bottom:6px}
+.feedback .sol{font-size:20px;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+.stat{background:var(--bg2);border-radius:16px;padding:14px;text-align:center}
+.stat b{display:block;font-size:28px}
+.list .item{border-bottom:1px solid var(--line);padding:10px 0;display:flex;gap:10px;align-items:flex-start}
+.list .item:last-child{border:0}
+.tag{font-size:12px;padding:3px 8px;border-radius:8px;font-weight:700;white-space:nowrap}
+.tag.good{background:var(--good)} .tag.mid{background:var(--mid)} .tag.bad{background:var(--bad)} .tag.new{background:var(--line)}
+.toast{position:fixed;left:50%;bottom:calc(var(--safe-bot) + 24px);transform:translateX(-50%);background:#000c;padding:12px 18px;border-radius:14px;z-index:9;font-size:15px}
+.empty{text-align:center;padding:40px 10px;color:var(--muted)}
+.kbd{font-size:12px;color:var(--muted);text-align:center;margin-top:10px}
+@media (hover:none){.kbd{display:none}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<input type="file" id="fileInput" accept=".txt,.tsv,.csv,text/plain" multiple hidden>
+<input type="file" id="backupInput" accept=".json,application/json" hidden>
+<script>
+"use strict";
+/* ---------- Storage ---------- */
+const LS = "karten.v1";
+let DB = load();
+function load(){
+  try{ const d = JSON.parse(localStorage.getItem(LS)); if(d && d.decks) return d; }catch(e){}
+  return {decks:[], progress:{}, exam:null, settings:{}};
+}
+function save(){ try{ localStorage.setItem(LS, JSON.stringify(DB)); }catch(e){ toast("Speichern fehlgeschlagen: "+e.message); } }
+const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+/* progress: DB.progress[cardId+"|ab"] = {s:"known"|"medium"|"unknown", n: seen count, t: last ts} ; ab = side A asked, answer side B */
+function pkey(card, dir){ return card.id+"|"+dir; }
+function status(card, dir){ const p = DB.progress[pkey(card,dir)]; return p ? p.s : "new"; }
+function setStatus(card, dir, s){
+  const k = pkey(card,dir); const p = DB.progress[k] || {n:0};
+  p.s = s; p.n++; p.t = Date.now(); DB.progress[k] = p;
+}
+
+/* ---------- Helpers ---------- */
+const $ = s => document.querySelector(s);
+const app = $("#app");
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function shuffle(a){ a = a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+let toastTimer;
+function toast(msg){ let t=$(".toast"); if(!t){ t=document.createElement("div"); t.className="toast"; document.body.appendChild(t);} t.textContent=msg; clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.remove(),2200); }
+function deckById(id){ return DB.decks.find(d=>d.id===id); }
+const STATUS_LABEL = {known:"Beherrscht", medium:"Unsicher", unknown:"Nicht gewusst", new:"Neu"};
+const STATUS_CLASS = {known:"good", medium:"mid", unknown:"bad", new:"new"};
+
+/* ---------- Import ---------- */
+function parseText(text){
+  text = text.replace(/^﻿/,"").replace(/\r\n?/g,"\n");
+  const lines = text.split("\n").filter(l=>l.trim());
+  if(!lines.length) return [];
+  const seps = ["\t",";"," - "," – ","=",","];
+  let sep = seps.find(s => lines.filter(l=>l.includes(s)).length >= lines.length*0.8) || "\t";
+  const cards = [];
+  for(const l of lines){
+    const i = l.indexOf(sep); if(i<0) continue;
+    const a = l.slice(0,i).trim(), b = l.slice(i+sep.length).trim();
+    if(a && b) cards.push({id:uid(), a, b});
+  }
+  return cards;
+}
+function importFiles(files){
+  let pending = files.length, added = 0;
+  [...files].forEach(f=>{
+    const r = new FileReader();
+    r.onload = () => {
+      const cards = parseText(r.result);
+      if(cards.length){
+        const name = f.name.replace(/\.(txt|tsv|csv)$/i,"").replace(/[_]+/g," ");
+        const lang = DB.settings.lastLang || {a:"Englisch", b:"Deutsch"};
+        const existing = DB.decks.find(d=>d.name===name);
+        if(existing){ // update: keep progress for unchanged cards
+          const old = new Map(existing.cards.map(c=>[c.a+"\t"+c.b, c]));
+          existing.cards = cards.map(c => old.get(c.a+"\t"+c.b) || c);
+        } else DB.decks.push({id:uid(), name, langA:lang.a, langB:lang.b, cards, created:Date.now()});
+        added++;
+      }
+      if(--pending===0){ save(); toast(added? `${added} Set(s) importiert` : "Keine Karten gefunden"); render(); }
+    };
+    r.readAsText(f, "utf-8");
+  });
+}
+$("#fileInput").addEventListener("change", e => { if(e.target.files.length) importFiles(e.target.files); e.target.value=""; });
+
+/* ---------- Answer checking ---------- */
+function norm(s){
+  return s.toLowerCase().normalize("NFC")
+    .replace(/\(.*?\)/g," ").replace(/[.!?¿¡"„“”'’`]/g,"")
+    .replace(/^\s*(to|the|a|an|der|die|das|ein|eine)\s+/,"")
+    .replace(/\s+/g," ").trim();
+}
+function alternatives(s){
+  const parts = s.split(/\s*[,;\/]\s*/).map(norm).filter(Boolean);
+  return [norm(s), ...parts];
+}
+function lev(a,b){
+  const m=a.length,n=b.length; if(!m) return n; if(!n) return m;
+  let prev = Array.from({length:n+1},(_,j)=>j);
+  for(let i=1;i<=m;i++){ const cur=[i]; for(let j=1;j<=n;j++){ cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1)); } prev=cur; }
+  return prev[n];
+}
+/* returns "known" | "medium" | "unknown" */
+function grade(input, solution){
+  const inp = norm(input); if(!inp) return "unknown";
+  const alts = alternatives(solution);
+  if(alts.includes(inp)) return "known";
+  // user typed several alternatives
+  const inParts = input.split(/\s*[,;\/]\s*/).map(norm).filter(Boolean);
+  if(inParts.length>1 && inParts.every(p=>alts.includes(p))) return "known";
+  if(inParts.some(p=>alts.includes(p))) return "known";
+  // typos
+  for(const a of alts){
+    const d = lev(inp,a), tol = a.length<=4 ? 0 : a.length<=8 ? 1 : 2;
+    if(d<=tol) return "medium";
+  }
+  // umlaut written as ae/oe/ue
+  const uml = x => x.replace(/ä/g,"ae").replace(/ö/g,"oe").replace(/ü/g,"ue").replace(/ß/g,"ss");
+  if(alts.map(uml).includes(uml(inp))) return "known";
+  return "unknown";
+}
+
+/* ---------- Speech ---------- */
+function langCode(name){
+  const n=(name||"").toLowerCase();
+  if(/engl/.test(n)) return "en-GB"; if(/deut|germ/.test(n)) return "de-CH";
+  if(/fran|french/.test(n)) return "fr-FR"; if(/ital/.test(n)) return "it-IT"; if(/span|espa/.test(n)) return "es-ES";
+  return "";
+}
+function speak(text, langName){
+  if(!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text);
+  const c = langCode(langName); if(c) u.lang = c; speechSynthesis.speak(u);
+}
+
+/* ---------- State / routing ---------- */
+let view = "home", S = null; // S = current session
+function render(){ ({home:renderHome, deck:renderDeck, setup:renderSetup, flash:renderFlash, write:renderWrite, exam:renderExam, result:renderResult, examResult:renderExamResult, add:renderAdd})[view](); window.scrollTo(0,0); }
+function go(v){ view=v; render(); }
+
+/* ---------- Home ---------- */
+let selected = new Set(DB.settings.selected || []);
+function deckStats(deck, dir){
+  const c = {known:0,medium:0,unknown:0,new:0};
+  for(const card of deck.cards){
+    if(dir==="both"){ c[status(card,"ab")]++; c[status(card,"ba")]++; } else c[status(card,dir)]++;
+  }
+  return c;
+}
+function barHTML(c){
+  const t = c.known+c.medium+c.unknown+c.new || 1;
+  return `<div class="bar"><span style="width:${c.known/t*100}%;background:var(--good)"></span><span style="width:${c.medium/t*100}%;background:var(--mid)"></span><span style="width:${c.unknown/t*100}%;background:var(--bad)"></span></div>`;
+}
+function renderHome(){
+  selected = new Set([...selected].filter(id=>deckById(id)));
+  const decks = DB.decks.slice().sort((a,b)=>a.name.localeCompare(b.name, "de", {numeric:true}));
+  const exam = DB.exam;
+  app.innerHTML = `
+    <div class="row"><h1>Karten</h1><div class="spacer"></div>
+      <button class="icon" id="menuBtn" aria-label="Menü">⋯</button></div>
+    ${exam ? `<div class="panel"><b>Prüfung pausiert</b><div class="muted small">${exam.idx} von ${exam.items.length} beantwortet</div>
+      <div class="row" style="margin-top:10px"><button class="primary" id="resumeExam">Fortsetzen</button><button class="ghost" id="dropExam">Verwerfen</button></div></div>`:""}
+    ${decks.length ? decks.map(d=>{ const c=deckStats(d,"both"); return `
+      <div class="deck">
+        <input type="checkbox" data-sel="${d.id}" ${selected.has(d.id)?"checked":""} aria-label="auswählen">
+        <div style="flex:1;min-width:0" data-open="${d.id}">
+          <div class="name">${esc(d.name)}</div>
+          <div class="muted small">${d.cards.length} Karten · ${esc(d.langA)} ⇄ ${esc(d.langB)}</div>
+          ${barHTML(c)}
+        </div>
+        <button class="icon" data-open="${d.id}" aria-label="öffnen">›</button>
+      </div>`; }).join("") : `<div class="empty">Noch keine Sets.<br>Importiere .txt-Dateien (Begriff ⇥ Definition pro Zeile, z. B. Quizlet-Export).</div>`}
+    <div class="row wrap" style="margin-top:14px">
+      <button class="ghost" id="importBtn">Dateien importieren</button>
+      <button class="ghost" id="pasteBtn">Text einfügen</button>
+    </div>
+    ${decks.length ? `<div style="margin-top:16px"><button class="primary block" id="studyBtn" ${selected.size?"":"disabled"}>
+      ${selected.size? `Lernen (${selected.size} Set${selected.size>1?"s":""}, ${[...selected].reduce((n,id)=>n+deckById(id).cards.length,0)} Karten)` : "Sets zum Lernen auswählen"}</button>
+      <div class="row" style="margin-top:10px"><button class="ghost small" id="selAll">Alle auswählen</button><button class="ghost small" id="selNone">Keine</button></div></div>`:""}
+    <div id="menu" class="panel" style="display:none;margin-top:16px">
+      <button class="ghost block" id="exportBtn">Backup exportieren (Sets + Fortschritt)</button><div style="height:8px"></div>
+      <button class="ghost block" id="restoreBtn">Backup wiederherstellen</button><div style="height:8px"></div>
+      <button class="ghost block" id="resetAll">Gesamten Fortschritt zurücksetzen</button>
+    </div>`;
+  app.querySelectorAll("[data-sel]").forEach(cb=>cb.onchange=()=>{ cb.checked?selected.add(cb.dataset.sel):selected.delete(cb.dataset.sel); DB.settings.selected=[...selected]; save(); renderHome(); });
+  app.querySelectorAll("[data-open]").forEach(el=>el.onclick=()=>{ S={deckId:el.dataset.open}; go("deck"); });
+  $("#importBtn").onclick=()=>$("#fileInput").click();
+  $("#pasteBtn").onclick=()=>{ S={}; go("add"); };
+  $("#menuBtn").onclick=()=>{ const m=$("#menu"); m.style.display=m.style.display==="none"?"block":"none"; };
+  $("#exportBtn").onclick=exportBackup;
+  $("#restoreBtn").onclick=()=>$("#backupInput").click();
+  $("#resetAll").onclick=()=>{ if(confirm("Fortschritt aller Sets löschen?")){ DB.progress={}; save(); renderHome(); } };
+  if($("#studyBtn")){
+    $("#studyBtn").onclick=()=>{ S={deckIds:[...selected]}; go("setup"); };
+    $("#selAll").onclick=()=>{ selected=new Set(DB.decks.map(d=>d.id)); DB.settings.selected=[...selected]; save(); renderHome(); };
+    $("#selNone").onclick=()=>{ selected.clear(); DB.settings.selected=[]; save(); renderHome(); };
+  }
+  if(exam){
+    $("#resumeExam").onclick=()=>{ S=null; go("exam"); };
+    $("#dropExam").onclick=()=>{ if(confirm("Pausierte Prüfung verwerfen?")){ DB.exam=null; save(); renderHome(); } };
+  }
+}
+function exportBackup(){
+  const blob = new Blob([JSON.stringify(DB)], {type:"application/json"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+  a.download = "karten-backup-"+new Date().toISOString().slice(0,10)+".json"; a.click();
+}
+$("#backupInput").addEventListener("change", e=>{
+  const f=e.target.files[0]; if(!f) return; const r=new FileReader();
+  r.onload=()=>{ try{ const d=JSON.parse(r.result); if(!d.decks) throw 0; if(confirm("Aktuelle Daten durch Backup ersetzen?")){ DB=d; DB.settings=DB.settings||{}; save(); render(); toast("Backup geladen"); } }catch(err){ toast("Keine gültige Backup-Datei"); } };
+  r.readAsText(f); e.target.value="";
+});
+
+/* ---------- Paste / new set ---------- */
+function renderAdd(){
+  const lang = DB.settings.lastLang || {a:"Englisch", b:"Deutsch"};
+  app.innerHTML = `
+    <div class="topbar"><button class="icon" id="back">‹</button><div class="title">Neues Set</div><div style="width:44px"></div></div>
+    <div class="panel">
+      <label class="small muted">Name</label><input type="text" id="nm" placeholder="z. B. Woche 12">
+      <div class="row" style="margin-top:10px">
+        <div style="flex:1"><label class="small muted">Sprache Begriff</label><input type="text" id="la" value="${esc(lang.a)}"></div>
+        <div style="flex:1"><label class="small muted">Sprache Definition</label><input type="text" id="lb" value="${esc(lang.b)}"></div>
+      </div>
+      <label class="small muted" style="display:block;margin-top:10px">Karten, eine pro Zeile: Begriff, Tab (oder ; oder " - "), Definition</label>
+      <textarea id="tx" placeholder="to investigate&#9;untersuchen&#10;evidence; Beweis"></textarea>
+      <button class="primary block" id="ok" style="margin-top:12px">Speichern</button>
+    </div>`;
+  $("#back").onclick=()=>go("home");
+  $("#ok").onclick=()=>{
+    const cards=parseText($("#tx").value); if(!cards.length) return toast("Keine Karten erkannt");
+    const la=$("#la").value.trim()||"Seite A", lb=$("#lb").value.trim()||"Seite B";
+    DB.settings.lastLang={a:la,b:lb};
+    DB.decks.push({id:uid(), name:$("#nm").value.trim()||"Neues Set", langA:la, langB:lb, cards, created:Date.now()});
+    save(); go("home");
+  };
+}
+
+/* ---------- Deck detail ---------- */
+function renderDeck(){
+  const d = deckById(S.deckId); if(!d) return go("home");
+  const cab = deckStats(d,"ab"), cba = deckStats(d,"ba");
+  app.innerHTML = `
+    <div class="topbar"><button class="icon" id="back">‹</button><div class="title">${esc(d.name)}</div><div style="width:44px"></div></div>
+    <button class="primary block" id="study">Dieses Set lernen</button>
+    <div class="panel" style="margin-top:12px">
+      <div class="small muted">${esc(d.langA)} → ${esc(d.langB)}</div>${barHTML(cab)}
+      <div class="legend"><span><i class="dot" style="background:var(--good)"></i>${cab.known}</span><span><i class="dot" style="background:var(--mid)"></i>${cab.medium}</span><span><i class="dot" style="background:var(--bad)"></i>${cab.unknown}</span><span><i class="dot" style="background:var(--line)"></i>${cab.new} neu</span></div>
+      <div class="small muted" style="margin-top:12px">${esc(d.langB)} → ${esc(d.langA)}</div>${barHTML(cba)}
+      <div class="legend"><span><i class="dot" style="background:var(--good)"></i>${cba.known}</span><span><i class="dot" style="background:var(--mid)"></i>${cba.medium}</span><span><i class="dot" style="background:var(--bad)"></i>${cba.unknown}</span><span><i class="dot" style="background:var(--line)"></i>${cba.new} neu</span></div>
+    </div>
+    <div class="panel">
+      <div class="row"><div style="flex:1"><label class="small muted">Name</label><input type="text" id="nm" value="${esc(d.name)}"></div></div>
+      <div class="row" style="margin-top:10px">
+        <div style="flex:1"><label class="small muted">Sprache Begriff</label><input type="text" id="la" value="${esc(d.langA)}"></div>
+        <div style="flex:1"><label class="small muted">Sprache Definition</label><input type="text" id="lb" value="${esc(d.langB)}"></div>
+      </div>
+      <div class="row wrap" style="margin-top:12px">
+        <button class="ghost small" id="swap">Seiten tauschen</button>
+        <button class="ghost small" id="reset">Fortschritt zurücksetzen</button>
+        <button class="ghost small" id="del" style="color:var(--bad)">Set löschen</button>
+      </div>
+    </div>
+    <h2>Karten</h2>
+    <div class="panel list">${d.cards.map(c=>`
+      <div class="item"><div style="flex:1"><div>${esc(c.a)}</div><div class="muted small">${esc(c.b)}</div></div>
+      <span class="tag ${STATUS_CLASS[status(c,"ab")]}" title="${esc(d.langA)}→${esc(d.langB)}">→</span>
+      <span class="tag ${STATUS_CLASS[status(c,"ba")]}" title="${esc(d.langB)}→${esc(d.langA)}">←</span></div>`).join("")}</div>`;
+  $("#back").onclick=()=>go("home");
+  $("#study").onclick=()=>{ S={deckIds:[d.id]}; go("setup"); };
+  const upd=()=>{ d.name=$("#nm").value.trim()||d.name; d.langA=$("#la").value.trim()||d.langA; d.langB=$("#lb").value.trim()||d.langB; DB.settings.lastLang={a:d.langA,b:d.langB}; save(); };
+  ["#nm","#la","#lb"].forEach(s=>$(s).onchange=upd);
+  $("#swap").onclick=()=>{ d.cards.forEach(c=>{ [c.a,c.b]=[c.b,c.a]; const pa=DB.progress[c.id+"|ab"], pb=DB.progress[c.id+"|ba"]; delete DB.progress[c.id+"|ab"]; delete DB.progress[c.id+"|ba"]; if(pa) DB.progress[c.id+"|ba"]=pa; if(pb) DB.progress[c.id+"|ab"]=pb; }); [d.langA,d.langB]=[d.langB,d.langA]; save(); renderDeck(); };
+  $("#reset").onclick=()=>{ if(confirm("Fortschritt dieses Sets löschen?")){ d.cards.forEach(c=>{ delete DB.progress[c.id+"|ab"]; delete DB.progress[c.id+"|ba"]; }); save(); renderDeck(); } };
+  $("#del").onclick=()=>{ if(confirm(`Set «${d.name}» löschen?`)){ d.cards.forEach(c=>{ delete DB.progress[c.id+"|ab"]; delete DB.progress[c.id+"|ba"]; }); DB.decks=DB.decks.filter(x=>x!==d); selected.delete(d.id); save(); go("home"); } };
+}
+
+/* ---------- Setup ---------- */
+const MODES = {flash:"Karteikarten", write:"Schreiben", exam:"Prüfung"};
+const FILTERS = {all:"Alle", notknown:"Alle ausser «Beherrscht»", weak:"Unsicher + Nicht gewusst", unknown:"Nur «Nicht gewusst»", new:"Nur neue"};
+function buildPool(deckIds, dir, filter){
+  const items=[];
+  for(const id of deckIds){ const d=deckById(id); if(!d) continue;
+    for(const c of d.cards){
+      const dirs = dir==="mix" ? [Math.random()<.5?"ab":"ba"] : dir==="both" ? ["ab","ba"] : [dir];
+      for(const dr of dirs){
+        const s=status(c,dr);
+        const ok = filter==="all" || (filter==="notknown"&&s!=="known") || (filter==="weak"&&(s==="medium"||s==="unknown")) || (filter==="unknown"&&s==="unknown") || (filter==="new"&&s==="new");
+        if(ok) items.push({deckId:id, cardId:c.id, dir:dr});
+      }
+    }
+  }
+  return shuffle(items);
+}
+function itemCard(it){ const d=deckById(it.deckId); const c=d&&d.cards.find(x=>x.id===it.cardId); return c?{d,c}:null; }
+function renderSetup(){
+  const st = DB.settings.setup || {mode:"flash", dir:"ab", filter:"all", count:20};
+  if(S.preset) Object.assign(st, S.preset);
+  const decks = S.deckIds.map(deckById).filter(Boolean);
+  const la = decks[0]?.langA||"A", lb = decks[0]?.langB||"B";
+  const draw = () => {
+    const n = buildPool(S.deckIds, st.dir==="mix"?"ab":st.dir, st.filter).length;
+    app.innerHTML = `
+      <div class="topbar"><button class="icon" id="back">‹</button><div class="title">Lernen</div><div style="width:44px"></div></div>
+      <div class="muted small" style="margin-bottom:12px">${decks.map(d=>esc(d.name)).join(", ")}</div>
+      <h2>Modus</h2>
+      <div class="seg" id="mode">${Object.entries(MODES).map(([k,v])=>`<button data-v="${k}" class="${st.mode===k?"on":""}">${v}</button>`).join("")}</div>
+      <div class="muted small" style="margin-top:8px">${st.mode==="flash"?"Karte ansehen, umdrehen, selbst einschätzen.":st.mode==="write"?"Antwort eintippen, sofortige Auswertung mit Lösung.":"Alle Antworten eintippen, Auswertung erst am Schluss. Zwischenstand wird gespeichert."}</div>
+      <h2>Richtung</h2>
+      <div class="seg" id="dir">
+        <button data-v="ab" class="${st.dir==="ab"?"on":""}">${esc(la)} → ${esc(lb)}</button>
+        <button data-v="ba" class="${st.dir==="ba"?"on":""}">${esc(lb)} → ${esc(la)}</button>
+        <button data-v="mix" class="${st.dir==="mix"?"on":""}">Gemischt</button>
+      </div>
+      <h2>Welche Karten</h2>
+      <select id="filter">${Object.entries(FILTERS).map(([k,v])=>`<option value="${k}" ${st.filter===k?"selected":""}>${v}</option>`).join("")}</select>
+      ${st.mode==="exam"?`<h2>Anzahl Fragen</h2><div class="row"><input type="number" id="count" min="1" max="${n}" value="${Math.min(st.count||20,n)||n}" inputmode="numeric"><button class="ghost" id="allN">Alle (${n})</button></div>`:""}
+      <div class="muted small" style="margin-top:14px">${n} Karten verfügbar · Reihenfolge zufällig</div>
+      <button class="primary block" id="go" style="margin-top:14px" ${n?"":"disabled"}>Start</button>`;
+    $("#back").onclick=()=>go("home");
+    app.querySelectorAll("#mode button").forEach(b=>b.onclick=()=>{ st.mode=b.dataset.v; draw(); });
+    app.querySelectorAll("#dir button").forEach(b=>b.onclick=()=>{ st.dir=b.dataset.v; draw(); });
+    $("#filter").onchange=e=>{ st.filter=e.target.value; draw(); };
+    if($("#allN")) $("#allN").onclick=()=>{ $("#count").value=n; };
+    $("#go").onclick=()=>{
+      if($("#count")) st.count=Math.max(1,Math.min(n,parseInt($("#count").value)||n));
+      DB.settings.setup={...st}; save();
+      let items = buildPool(S.deckIds, st.dir, st.filter);
+      if(st.mode==="exam"){
+        items = items.slice(0, st.count);
+        if(DB.exam && !confirm("Es gibt eine pausierte Prüfung. Überschreiben?")) return;
+        DB.exam = {deckIds:S.deckIds, items:items.map(i=>({...i, ans:null})), idx:0, started:Date.now()}; save();
+        S=null; go("exam");
+      } else {
+        S = {deckIds:S.deckIds, mode:st.mode, dir:st.dir, filter:st.filter, items, idx:0, results:{}, flipped:false};
+        go(st.mode);
+      }
+    };
+  };
+  draw();
+}
+
+/* ---------- Session common ---------- */
+function sessionHeader(title){
+  const pct = S.items.length ? S.idx/S.items.length*100 : 0;
+  return `<div class="topbar"><button class="icon" id="quit">✕</button><div class="title">${title}</div><div class="muted small" style="min-width:44px;text-align:right">${Math.min(S.idx+1,S.items.length)}/${S.items.length}</div></div>
+    <div class="progress"><span style="width:${pct}%"></span></div>`;
+}
+function bindQuit(){ $("#quit").onclick=()=>{ if(S.idx===0 || confirm("Runde beenden? Bisherige Bewertungen bleiben gespeichert.")) { if(S.idx>0) go("result"); else go("home"); } }; }
+function record(it, s){ const ic=itemCard(it); if(ic) setStatus(ic.c, it.dir, s); S.results[S.idx]=s; save(); }
+function sides(it){ const {d,c}=itemCard(it); return it.dir==="ab" ? {q:c.a,a:c.b,ql:d.langA,al:d.langB} : {q:c.b,a:c.a,ql:d.langB,al:d.langA}; }
+function next(){ S.idx++; S.flipped=false; if(S.idx>=S.items.length) go("result"); else render(); }
+
+/* ---------- Flashcards ---------- */
+function renderFlash(){
+  const it=S.items[S.idx]; if(!it||!itemCard(it)) return next();
+  const x=sides(it);
+  app.innerHTML = sessionHeader("Karteikarten") + `
+    <div class="scene"><div class="flip ${S.flipped?"flipped":""}" id="card">
+      <div class="face front"><div class="lang">${esc(x.ql)}</div><button class="icon say" data-say="q">🔊</button><div class="word">${esc(x.q)}</div><div class="hint">Tippen zum Umdrehen</div></div>
+      <div class="face back"><div class="lang">${esc(x.al)}</div><button class="icon say" data-say="a">🔊</button><div class="word">${esc(x.a)}</div></div>
+    </div></div>
+    <div class="rate" id="rate" style="visibility:${S.flipped?"visible":"hidden"}">
+      <button class="bad" data-r="unknown">Nicht gewusst</button>
+      <button class="mid" data-r="medium">Unsicher</button>
+      <button class="good" data-r="known">Beherrscht</button>
+    </div>
+    <button class="ghost block" id="flipBtn" style="margin-top:10px;${S.flipped?"display:none":""}">Umdrehen</button>
+    <div class="kbd">Leertaste: umdrehen · 1/2/3: bewerten</div>`;
+  bindQuit();
+  const flip=()=>{ S.flipped=!S.flipped; $("#card").classList.toggle("flipped",S.flipped); $("#rate").style.visibility=S.flipped?"visible":"hidden"; $("#flipBtn").style.display=S.flipped?"none":""; };
+  $("#card").onclick=e=>{ if(e.target.dataset.say) return; flip(); };
+  $("#flipBtn").onclick=flip;
+  app.querySelectorAll("[data-say]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); b.dataset.say==="q"?speak(x.q,x.ql):speak(x.a,x.al); });
+  app.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{ record(it,b.dataset.r); next(); });
+  // swipe: left = can't, right = can (only when flipped)
+  let sx=null; const card=$("#card");
+  card.ontouchstart=e=>{ sx=e.touches[0].clientX; };
+  card.ontouchend=e=>{ if(sx==null) return; const dx=e.changedTouches[0].clientX-sx; sx=null; if(S.flipped && Math.abs(dx)>80){ record(it, dx>0?"known":"unknown"); next(); } };
+}
+
+/* ---------- Write ---------- */
+function renderWrite(){
+  const it=S.items[S.idx]; if(!it||!itemCard(it)) return next();
+  const x=sides(it); const done = S.results[S.idx];
+  app.innerHTML = sessionHeader("Schreiben") + `
+    <div class="qcard"><div class="lang">${esc(x.ql)}</div><button class="icon say" style="position:absolute;top:6px;right:8px" id="say">🔊</button><div class="word">${esc(x.q)}</div></div>
+    <form id="f"><input type="text" id="inp" placeholder="Auf ${esc(x.al)} eingeben" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" ${done?"disabled":""} value="${esc(S.lastInput&&done?S.lastInput:"")}">
+    ${done?"":`<div class="row" style="margin-top:10px"><button type="button" class="ghost" id="dunno">Weiss nicht</button><div class="spacer"></div><button class="primary" type="submit">Prüfen</button></div>`}</form>
+    <div id="fb"></div>`;
+  bindQuit();
+  $("#say").onclick=()=>speak(x.q,x.ql);
+  const show=(s, input)=>{
+    S.lastInput=input; record(it,s);
+    const label = s==="known"?"Richtig":s==="medium"?"Fast richtig (Tippfehler)":"Falsch";
+    $("#fb").innerHTML = `<div class="feedback ${STATUS_CLASS[s]}"><div class="lbl">${label}</div>
+      ${input?`<div class="small muted">Deine Antwort: ${esc(input)}</div>`:""}
+      <div class="small muted" style="margin-top:6px">Lösung</div><div class="sol">${esc(x.a)}</div></div>
+      <div class="row wrap">${s!=="known"?`<button class="ghost small" data-ov="known">War richtig</button>`:""}${s!=="medium"?`<button class="ghost small" data-ov="medium">Unsicher</button>`:""}${s!=="unknown"?`<button class="ghost small" data-ov="unknown">War falsch</button>`:""}
+      <div class="spacer"></div><button class="primary" id="nx">Weiter</button></div>`;
+    $("#inp").disabled=true; const r=$("#f .row"); if(r) r.remove();
+    app.querySelectorAll("[data-ov]").forEach(b=>b.onclick=()=>{ const k=pkey(itemCard(it).c,it.dir); DB.progress[k].s=b.dataset.ov; DB.progress[k].n--; S.results[S.idx]=null; show(b.dataset.ov,input); });
+    $("#nx").focus(); $("#nx").onclick=()=>{ S.lastInput=""; next(); };
+  };
+  if(!done){
+    const inp=$("#inp"); setTimeout(()=>inp.focus(),50);
+    $("#f").onsubmit=e=>{ e.preventDefault(); const v=inp.value.trim(); if(!v) return; show(grade(v,x.a), v); };
+    $("#dunno").onclick=()=>show("unknown","");
+  }
+}
+
+/* ---------- Result ---------- */
+function renderResult(){
+  const r = Object.values(S.results).filter(Boolean);
+  const c = {known:0,medium:0,unknown:0}; r.forEach(s=>c[s]++);
+  const weakItems = S.items.filter((_,i)=>S.results[i]==="medium"||S.results[i]==="unknown");
+  const badItems = S.items.filter((_,i)=>S.results[i]==="unknown");
+  app.innerHTML = `
+    <div class="topbar"><button class="icon" id="home">✕</button><div class="title">Runde fertig</div><div style="width:44px"></div></div>
+    <div class="stats">
+      <div class="stat" style="color:var(--good)"><b>${c.known}</b>Beherrscht</div>
+      <div class="stat" style="color:var(--mid)"><b>${c.medium}</b>Unsicher</div>
+      <div class="stat" style="color:var(--bad)"><b>${c.unknown}</b>Nicht gewusst</div>
+    </div>
+    ${weakItems.length?`<div class="panel"><b>Nochmals üben</b>
+      <div class="seg" id="rmode" style="margin:12px 0">${["flash","write","exam"].map(k=>`<button data-v="${k}" class="${(S.mode===k)?"on":""}">${MODES[k]}</button>`).join("")}</div>
+      <button class="primary block" id="rWeak">Unsicher + Nicht gewusst (${weakItems.length})</button>
+      ${badItems.length?`<button class="ghost block" id="rBad" style="margin-top:8px">Nur Nicht gewusst (${badItems.length})</button>`:""}
+      <div class="small muted" style="margin-top:8px">Gleiche Karten und Richtung wie in dieser Runde, neu gemischt.</div></div>`
+      :`<div class="panel">Alles gewusst. Stark.</div>`}
+    <button class="ghost block" id="again">Neue Runde einrichten</button>
+    <h2>Übersicht</h2>
+    <div class="panel list">${S.items.map((it,i)=>{ const ic=itemCard(it); if(!ic||!S.results[i]) return ""; const x=sides(it); return `<div class="item"><div style="flex:1"><div>${esc(x.q)}</div><div class="muted small">${esc(x.a)}</div></div><span class="tag ${STATUS_CLASS[S.results[i]]}">${STATUS_LABEL[S.results[i]]}</span></div>`; }).join("")}</div>`;
+  let rmode=S.mode;
+  $("#home").onclick=()=>go("home");
+  $("#again").onclick=()=>{ S={deckIds:S.deckIds}; go("setup"); };
+  app.querySelectorAll("#rmode button").forEach(b=>b.onclick=()=>{ rmode=b.dataset.v; app.querySelectorAll("#rmode button").forEach(x=>x.classList.toggle("on",x===b)); });
+  const restart=items=>{
+    items=shuffle(items.map(i=>({deckId:i.deckId,cardId:i.cardId,dir:i.dir})));
+    if(rmode==="exam"){ if(DB.exam && !confirm("Pausierte Prüfung überschreiben?")) return; DB.exam={deckIds:S.deckIds, items:items.map(i=>({...i,ans:null})), idx:0, started:Date.now()}; save(); S=null; go("exam"); }
+    else { S={deckIds:S.deckIds, mode:rmode, items, idx:0, results:{}, flipped:false}; go(rmode); }
+  };
+  if($("#rWeak")) $("#rWeak").onclick=()=>restart(weakItems);
+  if($("#rBad")) $("#rBad").onclick=()=>restart(badItems);
+}
+
+/* ---------- Exam ---------- */
+function renderExam(){
+  const E = DB.exam; if(!E) return go("home");
+  while(E.idx<E.items.length && !itemCard(E.items[E.idx])) E.idx++;
+  if(E.idx>=E.items.length){ finishExam(); return; }
+  const it=E.items[E.idx]; const x=sides(it);
+  const pct=E.idx/E.items.length*100;
+  app.innerHTML = `
+    <div class="topbar"><button class="icon" id="pause" title="Pausieren">❚❚</button><div class="title">Prüfung</div><div class="muted small" style="min-width:44px;text-align:right">${E.idx+1}/${E.items.length}</div></div>
+    <div class="progress"><span style="width:${pct}%"></span></div>
+    <div class="qcard"><div class="lang">${esc(x.ql)}</div><div class="word">${esc(x.q)}</div></div>
+    <form id="f"><input type="text" id="inp" placeholder="Auf ${esc(x.al)} eingeben" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+    <div class="row" style="margin-top:10px">${E.idx>0?`<button type="button" class="ghost" id="prev">Zurück</button>`:""}<button type="button" class="ghost" id="skip">Weiss nicht</button><div class="spacer"></div><button class="primary" type="submit">Weiter</button></div></form>
+    <div class="row" style="margin-top:22px"><button class="ghost small" id="saveExit">Zwischenstand speichern &amp; beenden</button><div class="spacer"></div><button class="ghost small" id="finish">Jetzt abgeben</button></div>`;
+  const inp=$("#inp"); inp.value = it.ans||""; setTimeout(()=>inp.focus(),50);
+  const store=()=>{ it.ans=inp.value.trim(); save(); };
+  $("#f").onsubmit=e=>{ e.preventDefault(); store(); E.idx++; save(); renderExam(); };
+  $("#skip").onclick=()=>{ it.ans=""; E.idx++; save(); renderExam(); };
+  if($("#prev")) $("#prev").onclick=()=>{ store(); E.idx--; save(); renderExam(); };
+  $("#pause").onclick=$("#saveExit").onclick=()=>{ store(); toast("Zwischenstand gespeichert"); go("home"); };
+  $("#finish").onclick=()=>{ store(); const left=E.items.filter(i=>i.ans==null).length; if(!left || confirm(`${left} Fragen sind unbeantwortet. Trotzdem abgeben?`)) finishExam(); };
+}
+function finishExam(){
+  const E=DB.exam;
+  E.items.forEach(it=>{ const ic=itemCard(it); if(!ic) return; const x=sides(it); it.res = it.ans ? grade(it.ans,x.a) : "unknown"; setStatus(ic.c,it.dir,it.res); });
+  S={deckIds:E.deckIds, mode:"exam", exam:E, items:E.items, results:{}, idx:E.items.length};
+  E.items.forEach((it,i)=>S.results[i]=it.res);
+  DB.exam=null; save(); go("examResult");
+}
+function renderExamResult(){
+  const items=S.items;
+  const c={known:0,medium:0,unknown:0}; items.forEach(i=>i.res&&c[i.res]++);
+  const total=items.filter(i=>i.res).length; const score = total? Math.round((c.known+c.medium*.5)/total*100):0;
+  app.innerHTML = `
+    <div class="topbar"><button class="icon" id="home">✕</button><div class="title">Prüfungsresultat</div><div style="width:44px"></div></div>
+    <div class="panel" style="text-align:center"><div style="font-size:48px;font-weight:800">${score}%</div><div class="muted small">«Fast richtig» zählt halb</div></div>
+    <div class="stats">
+      <div class="stat" style="color:var(--good)"><b>${c.known}</b>Richtig</div>
+      <div class="stat" style="color:var(--mid)"><b>${c.medium}</b>Fast</div>
+      <div class="stat" style="color:var(--bad)"><b>${c.unknown}</b>Falsch</div>
+    </div>
+    <button class="primary block" id="toResult">Falsche nochmals üben</button>
+    <h2>Alle Antworten</h2>
+    <div class="small muted" style="margin-bottom:8px">Tippe auf die Markierung, um die Bewertung zu korrigieren.</div>
+    <div class="panel list">${items.map((it,i)=>{ const ic=itemCard(it); if(!ic) return ""; const x=sides(it); return `
+      <div class="item"><div style="flex:1"><div>${esc(x.q)}</div>
+        <div class="small" style="color:${it.res==="known"?"var(--good)":it.res==="medium"?"var(--mid)":"var(--bad)"}">${it.ans?esc(it.ans):"<i>keine Antwort</i>"}</div>
+        ${it.res!=="known"?`<div class="small muted">Lösung: ${esc(x.a)}</div>`:""}</div>
+        <span class="tag ${STATUS_CLASS[it.res]}" data-i="${i}" style="cursor:pointer">${it.res==="known"?"Richtig":it.res==="medium"?"Fast":"Falsch"}</span></div>`; }).join("")}</div>`;
+  $("#home").onclick=()=>go("home");
+  $("#toResult").onclick=()=>go("result");
+  app.querySelectorAll("[data-i]").forEach(t=>t.onclick=()=>{
+    const it=items[t.dataset.i]; const order=["known","medium","unknown"]; it.res=order[(order.indexOf(it.res)+1)%3];
+    S.results[t.dataset.i]=it.res; const ic=itemCard(it); const k=pkey(ic.c,it.dir); if(DB.progress[k]) DB.progress[k].s=it.res; save(); renderExamResult();
+  });
+}
+
+/* ---------- Keyboard (desktop) ---------- */
+document.addEventListener("keydown", e=>{
+  if(view==="flash" && document.activeElement.tagName!=="INPUT"){
+    if(e.key===" "){ e.preventDefault(); $("#card")?.click(); }
+    if(S.flipped && ["1","2","3"].includes(e.key)) app.querySelector(`[data-r="${["unknown","medium","known"][+e.key-1]}"]`)?.click();
+  }
+  if(view==="write" && e.key==="Enter" && $("#nx") && document.activeElement!==$("#nx")){ e.preventDefault(); $("#nx").click(); }
+});
+
+render();
+if("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js");
+if(navigator.storage && navigator.storage.persist) navigator.storage.persist();
+</script>
+</body>
+</html>
